@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سازنده‌ی کد فعال‌سازی GymTracker</title>
+<style>
+body{font-family:Tahoma,Vazirmatn,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:20px}
+.c{max-width:640px;margin:0 auto;background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 10px rgba(0,0,0,.08);margin-bottom:16px}
+h2{margin:0 0 10px}label{display:block;margin:12px 0 4px;font-size:14px;color:#475569}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:15px}
+textarea{min-height:70px;direction:ltr;font-family:monospace;font-size:12px}
+button{padding:10px 16px;border:0;border-radius:8px;background:#ea580c;color:#fff;font:inherit;font-size:15px;cursor:pointer;margin-top:12px}
+button.g{background:#e2e8f0;color:#0f172a}
+.out{direction:ltr;word-break:break-all;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;padding:10px;font-family:monospace;font-size:13px;margin-top:12px}
+.w{background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:10px;font-size:13px;margin-top:10px}
+</style></head><body>
+<div class="c"><h2>🔑 سازنده‌ی کد فعال‌سازی</h2>
+<div class="w">این فایل کلید خصوصی شما را دارد. آن را برای کسی نفرستید و منتشر نکنید.</div>
+<label>کد دستگاه ورزشکار (که برایتان فرستاده)</label><input id="req" dir="ltr" placeholder="XXXX-XXXX-XXXX-XXXX-M6" oninput="applyReq()"><button class="g" onclick="pasteReq()" style="margin-top:8px">📥 چسباندن از کلیپ‌بورد</button>
+<label>مدت اعتبار</label>
+<select id="dur"><option value="0">دائمی</option><option value="1">۱ ماه</option><option value="3">۳ ماه</option><option value="6">۶ ماه</option><option value="12">۱ سال</option></select>
+<button onclick="gen()">ساخت کد فعال‌سازی</button>
+<div id="res"></div></div>
+<div class="c"><h2>⚙ کلیدها</h2>
+<label>کلید خصوصی (JWK)</label><textarea id="priv"></textarea>
+<div class="mut" style="font-size:13px;color:#64748b;margin-top:6px">کلید عمومی متناظر باید داخل <b>index.html</b> برنامه (ثابت <code>LIC_PUB</code>) باشد. اگر خواستید کلید جدید بسازید، دکمه‌ی زیر را بزنید، کلید عمومی را در برنامه جایگزین کنید و برنامه را دوباره بسازید؛ کدهای قبلی دیگر کار نمی‌کنند.</div>
+<button class="g" onclick="newKeys()">ساخت جفت‌کلید جدید</button>
+<div id="kres"></div></div>
+<script>
+const DEF_PRIV={"kty": "EC", "crv": "P-256", "x": "EM9frYsXV_HWYsYIlTzxjb5gCEhJUYbPki_zE6FlyiQ", "y": "VjXQWhFMKhZzDer_-6jThR5ETY6eWUQt9vHRfJHJnaU", "d": "oxi9x6_ukPbTBEIIbBHC2GDdb06gVQP8yq6VMOK349Q"};
+const $=id=>document.getElementById(id);
+$('priv').value=JSON.stringify(DEF_PRIV);
+const b64u=u8=>btoa(String.fromCharCode(...u8)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function addMonths(n){const d=new Date();d.setMonth(d.getMonth()+n);const p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+const PERMAP={M1:'1',M3:'3',M6:'6',Y1:'12',UN:'0'};
+function parseReq(v){
+ const t=String(v||'').trim().toUpperCase().replace(/\s+/g,'');
+ const m=t.match(/^([0-9A-F]{4}(?:-[0-9A-F]{4}){3})(?:-(M1|M3|M6|Y1|UN|P10|P20|P50|P100))?$/);
+ return m?{ok:true,req:m[1],per:m[2]||''}:{ok:false,req:t,per:''};
+}
+function applyReq(){const pr=parseReq($('req').value);if(pr.ok&&pr.per&&pr.per[0]==='P'){$('res').innerHTML='<div style="color:#475569;font-size:13px">این درخواست مربوط به <b>برنامه‌ی سرور مربی</b> است: بسته‌ی <b>'+pr.per.slice(1)+'</b> برنامه‌ای.</div>';return}if(pr.ok&&pr.per){$('dur').value=PERMAP[pr.per];const n={M1:'یک‌ماهه',M3:'سه‌ماهه',M6:'شش‌ماهه',Y1:'یک‌ساله',UN:'نامحدود'}[pr.per];$('res').innerHTML='<div style="color:#475569;font-size:13px">ورزشکار اشتراک <b>'+n+'</b> درخواست کرده است؛ مدت به‌طور خودکار تنظیم شد (قابل تغییر).</div>'}}
+async function gen(){
+ const pr=parseReq($('req').value);const req=pr.req;
+ if(!pr.ok){$('res').innerHTML='<div class="w">کد دستگاه باید به شکل XXXX-XXXX-XXXX-XXXX (یا با پسوند مدت مثل -M3) باشد.</div>';return}
+ const m=parseInt($('dur').value,10),exp=m?addMonths(m):'0';
+ try{
+  const key=await crypto.subtle.importKey('jwk',JSON.parse($('priv').value),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  if(pr.per&&pr.per[0]==='P'){const cnt=pr.per.slice(1),ser=Array.from(crypto.getRandomValues(new Uint8Array(4)),x=>x.toString(16).padStart(2,'0')).join('');
+   const sg=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode('GYMS1|'+req+'|'+cnt+'|'+ser)));
+   const sc=cnt+'.'+ser+'.'+b64u(sg);
+   showRes(sc,'لایسنس سرور — '+cnt+' برنامه — برای سیستم '+req,true);return}
+  const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode('GYM1|'+req+'|'+exp)));
+  const code=exp+'.'+b64u(sig);
+  showRes(code,(m?'اعتبار تا '+exp:'دائمی')+' — برای دستگاه '+req,false);
+ }catch(e){$('res').innerHTML='<div class="w">خطا: '+e.message+'</div>'}
+}
+const AB=window.AndroidBridge;
+function lfEnc(c){const b=new TextEncoder().encode(c),k='GymTracker.lic.v1';let o='';for(let i=0;i<b.length;i++)o+=String.fromCharCode(b[i]^k.charCodeAt(i%k.length)^((i*7+13)&255));return 'GYMLIC1:'+btoa(o)}
+let LASTF={name:'',text:'',msg:''};
+function showRes(code,info,server){
+ LASTF={name:(server?'GymTracker-server-':'GymTracker-')+'license.gymlic',text:lfEnc(code),msg:server?'فایل لایسنس برنامه‌ساز سرور Gym Tracker':'فایل لایسنس Gym Tracker — آن را در برنامه، بخش «پشتیبان ← وضعیت لایسنس» با دکمهٔ «انتخاب فایل لایسنس» انتخاب کنید.'};
+ $('res').innerHTML='<div id="code" style="display:none">'+code+'</div><div class="out" style="font-size:15px;letter-spacing:0">✅ فایل لایسنس ساخته شد (کد داخل فایل رمزشده است)</div><button onclick="sh()">📤 ارسال فایل</button> <button class="g" onclick="fl()">💾 ذخیره‌ی فایل</button><div style="margin-top:8px;color:#475569;font-size:13px">'+info+'</div>';
+}
+function fl(){const f=LASTF;if(!f.text)return;if(AB&&AB.saveFile){AB.saveFile(f.name,f.text);return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f.text],{type:'application/octet-stream'}));a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)}
+function sh(){const f=LASTF;if(!f.text)return;if(AB&&AB.shareFile){AB.shareFile(f.name,f.text,f.msg);return}
+ try{const file=new File([f.text],f.name,{type:'application/octet-stream'});if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],text:f.msg}).catch(()=>{});return}}catch(e){}
+ fl()}
+async function pasteReq(){
+ let t='';
+ try{t=AB&&AB.paste?AB.paste():await navigator.clipboard.readText()}catch(e){}
+ const m=(t||'').toUpperCase().match(/[0-9A-F]{4}(-[0-9A-F]{4}){3}(-(M1|M3|M6|Y1|UN|P10|P20|P50|P100))?/);
+ if(m){$('req').value=m[0];applyReq()}else alert('کد دستگاه داخل کلیپ‌بورد پیدا نشد؛ ابتدا پیام ورزشکار را کپی کنید.')}
+async function newKeys(){
+ const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const pub=await crypto.subtle.exportKey('jwk',k.publicKey),pr=await crypto.subtle.exportKey('jwk',k.privateKey);
+ $('priv').value=JSON.stringify({kty:pr.kty,crv:pr.crv,x:pr.x,y:pr.y,d:pr.d});
+ $('kres').innerHTML='<div class="out">'+JSON.stringify({kty:pub.kty,crv:pub.crv,x:pub.x,y:pub.y})+'</div><div class="w">این مقدار را به‌جای LIC_PUB در index.html بگذارید.</div>';
+}
+</script></body></html>
